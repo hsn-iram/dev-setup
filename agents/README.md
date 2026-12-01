@@ -34,7 +34,7 @@ Rules for one domain, for the repos that need them rather than every project. Ea
 |---|---|
 | `terraform.md` | Terraform and OpenTofu: file layout, naming, variables and outputs, versions, lock files, module sources, verification |
 | `aws.md` | AWS: working in accounts, IAM, encryption and exposure, tagging, S3 state |
-| `terrateam.md` | Terrateam and Stategraph: plans and applies, `when_modified`, directory locks |
+| `terrateam.md` | Terrateam and Stategraph: a small config PR first for new directories and accounts, plans and applies, `when_modified`, directory locks |
 
 `make repo-rules` links each one into `.cursor/rules/<name>.mdc` of the repos listed in `~/.config/dev-setup/repo-rules`, and adds the link to that repo's `.git/info/exclude`, so it's never committed there. Cursor only reads `.mdc` files there, and only turns a rule on with frontmatter, so each `.md` starts with `description` and `alwaysApply: true`; other agents read it as ordinary markdown. Links mean a `git pull` here updates every repo.
 

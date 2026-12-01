@@ -1,4 +1,4 @@
-# dev-setup
+# i-stack
 
 My Mac setup. You pick what to install with `make`; nothing installs unless you name it. It backs up files before replacing them, and `dry-run=true` previews every change.
 

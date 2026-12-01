@@ -1,10 +1,12 @@
-# i-stack
+# i-stack 🥞
 
-Hi 👋! My name is Iram and I've been a software enthusiast for many years. I have the privilege to be able to build and maintain software systems professionally. This repo is my attempt at maintaining the tools and information I use to ship code. 
+
+## what is i-stack? 👀
+i-stack is my personalized repository of tools I look to use and experiment with in my day-to-day workflows. I have the privilege to be able to build and maintain software systems professionally and these are the files that help me do my job effectively (hopefully) 🤞. 
 
 You pick what to install with `make`; nothing installs unless you name it. It backs up files before replacing them, and `dry-run=true` previews every change.
 
-## New laptop
+## initial setup 💻
 
 ```bash
 git clone https://github.com/hsn-iram/dev-setup.git ~/dev-setup && cd ~/dev-setup

@@ -240,6 +240,42 @@ check "named blocks coexist and update in place" \
 check "marketplace pins are full 40-char SHAs" \
   'python3 -c "import json,re,sys; m=json.load(open(\"$REPO/.claude-plugin/marketplace.json\")); sys.exit(not all(re.fullmatch(\"[0-9a-f]{40}\", p[\"source\"].get(\"sha\",\"\")) for p in m[\"plugins\"]))"'
 
+# 12. repo-rules links listed rules into listed repos as Cursor .mdc files and keeps them out of git.
+for f in "$REPO"/agents/repo-rules/*.md; do
+  check "$(basename "$f") has the frontmatter Cursor needs" \
+    '[[ "$(head -1 "$f")" == "---" ]] && grep -q "^description: " "$f" && grep -qx "alwaysApply: true" "$f"'
+done
+fresh_home
+out="$(install repo-rules)"
+check "repo-rules without a list says so and creates nothing" \
+  'grep -q "No repo list" <<< "$out" && [[ -z "$(find "$HOME" -mindepth 1 | head -1)" ]]'
+git init -q "$HOME/infra"
+mkdir -p "$HOME/private" "$HOME/.config/dev-setup"
+printf -- '---\ndescription: private\nalwaysApply: true\n---\n# private rule\n' > "$HOME/private/team.md"
+{
+  echo "# repo  rules"
+  echo "~/infra  terraform.md aws.md terrateam.md  $HOME/private/team.md  # all four"
+  echo "$HOME/missing  terraform.md"
+  echo "~/infra  no-such-rule.md"
+  echo "~/infra"
+} > "$HOME/.config/dev-setup/repo-rules"
+out="$(install repo-rules)"
+rules_dir="$HOME/infra/.cursor/rules"
+for r in terraform aws terrateam; do
+  check "repo-rules links $r.md into the repo as $r.mdc" '[[ "$(readlink "$rules_dir/$r.mdc")" == "$REPO/agents/repo-rules/$r.md" ]]'
+done
+check "repo-rules links a private rule given by full path" '[[ "$(readlink "$rules_dir/team.mdc")" == "$HOME/private/team.md" ]]'
+check "linked rules stay out of git status" '[[ -z "$(git -C "$HOME/infra" status --porcelain)" ]]'
+check "a path that isn't a git repo is skipped with a warning" 'grep -q "Skipping $HOME/missing: not a git repo" <<< "$out"'
+check "an unknown rule is skipped with a warning" 'grep -q "Skipping no-such-rule.md" <<< "$out"'
+check "a repo with no rules is skipped with a warning" 'grep -q "no rules listed" <<< "$out"'
+out="$(install repo-rules)"
+check "repo-rules re-run changes nothing" '! grep -qE "Linked|Backing up|Excluded" <<< "$out"'
+rm "$rules_dir/terraform.mdc"; echo "# my own rule" > "$rules_dir/terraform.mdc"
+install repo-rules >/dev/null
+check "a real file where a link goes is backed up outside the repo, then linked" \
+  '[[ -L "$rules_dir/terraform.mdc" ]] && grep -rqs "my own rule" "$HOME/.dev-setup-backup" && [[ -z "$(git -C "$HOME/infra" status --porcelain)" ]]'
+
 echo
 if (( fails )); then echo "$fails check(s) failed"; exit 1; fi
 echo "All checks passed"

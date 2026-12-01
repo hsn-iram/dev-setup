@@ -21,7 +21,7 @@ make tmux node                 # install these programs, plus their config
 make tmux-config               # config only, for a program IT installed for you
 make skills                    # my skills + pinned public skills, for every agent
 make agents-md                 # my rules (AGENTS.md) for every agent, incl. ~/.claude/CLAUDE.md
-make repo-rules                # per-repo rules (terraform-aws) into the repos in ~/.config/dev-setup/repo-rules
+make repo-rules                # per-domain rules (terraform, aws, terrateam) into the repos in ~/.config/dev-setup/repo-rules
 make claude-code claude-rules  # Claude Code only when you name it
 make tmux node dry-run=true    # preview any of these (or: make dry-run tmux node)
 ```

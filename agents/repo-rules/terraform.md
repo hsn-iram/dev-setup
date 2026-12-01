@@ -1,37 +1,37 @@
 ---
-description: Standards for writing Terraform or OpenTofu for AWS, and for running it through Terrateam
+description: Standards for writing Terraform and OpenTofu code
 alwaysApply: true
 ---
 
-# IaC standards: Terraform and OpenTofu on AWS, with Terrateam
+# Terraform and OpenTofu
 
 Follow these when writing, refactoring or reviewing `.tf` and `.tftest.hcl` files. Apply them to new and edited code; leave existing code that differs unless the task is to change it. Where a repo's own rules are more specific, they win.
 
 ## Tooling
 
-- Use the CLI the repo and its CI use. If the repo or Terrateam runs OpenTofu (a `.opentofu-version` file, a `language` block, or `engine: tofu`), run `tofu`, never `terraform`: each can write state and lock files the other doesn't expect.
-- A directory's `.opentofu-version` (or `.terraform-version`) decides which version runs, locally and in Terrateam.
+- Use the CLI the repo uses. If it runs OpenTofu (a `.opentofu-version` file or a `language` block), run `tofu`, never `terraform`: each can write state and lock files the other doesn't expect.
+- A directory's `.opentofu-version` (or `.terraform-version`) decides which version runs.
 
-## 1. File structure
+## File structure
 
 - No monolithic `main.tf` of resources. Split each root and module into:
   - `versions.tf`: `required_providers`, the backend (roots only) and the version constraint.
   - `providers.tf`: provider configuration, roots only. Child modules never configure providers; they declare `configuration_aliases`, and the caller passes `providers = { ... }`.
   - `variables.tf`, `locals.tf` (naming, tags, computed values), `outputs.tf` (only once something reads an output).
-  - `<concern>.tf` by domain: `networking.tf`, `iam.tf`, `rds.tf`, `logs.tf`, `alb.tf`.
+  - `<concern>.tf` by domain: `networking.tf`, `iam.tf`, `database.tf`, `logs.tf`.
 - A root whose `main.tf` mostly calls modules is fine.
 
-## 2. Naming and formatting
+## Naming and formatting
 
 - Canonical HCL (`fmt`), 2-space indent.
 - `snake_case` for resource and data labels, variables, locals and outputs.
 - Don't repeat the type in the label: `aws_s3_bucket.logs`, not `aws_s3_bucket.s3_bucket_logs`.
-- `this` for a module's single primary instance of a type (`aws_ecs_cluster.this`).
-- Booleans start with `is_`, `enable_` or `create_` (`enable_alb_deletion_protection`).
+- `this` for a module's single primary instance of a type.
+- Booleans start with `is_`, `enable_` or `create_` (`enable_deletion_protection`).
 - Build names from one prefix local (for example `local.name`), never a repeated literal project name.
 - Comments only for a constraint or a unit (`# GiB`, `# days`).
 
-## 3. Variables and outputs
+## Variables and outputs
 
 - Every variable has a strict `type` (no `any` unless genuinely dynamic) and a `description`.
 - `validation` blocks for formats, CIDRs, environments and allowed values.
@@ -39,10 +39,10 @@ Follow these when writing, refactoring or reviewing `.tf` and `.tftest.hcl` file
 - Settings come from the caller: per-environment values are module variables set by the root, not `var.env` maps or conditionals inside the module. Required fields have no default, so prod can't inherit a dev value.
 - Every output has a `description`. No outputs unless something reads them.
 
-## 4. Resource logic and state safety
+## Resource logic and state safety
 
 - `for_each` over maps or sets for multiple instances; `count` only for conditional creation (`count = var.x == null ? 1 : 0`).
-- Rely on references for ordering. `depends_on` only for dependencies Terraform can't see (for example an IAM policy attachment an ECS service needs before it starts).
+- Rely on references for ordering. `depends_on` only for dependencies Terraform can't see (for example a policy attachment a service needs before it starts).
 - No `local-exec`, `remote-exec`, `null_resource` or `terraform_data` workarounds unless I ask and you justify it.
 - Names and keys are final before the first apply: renames destroy and recreate. No `moved` blocks in modules that also build prod.
 - **Versions:**
@@ -50,34 +50,18 @@ Follow these when writing, refactoring or reviewing `.tf` and `.tftest.hcl` file
   - Providers: roots pin `~> X.Y`; modules declare a range (`>= 6.0, < 7.0`).
   - Don't change existing version files, provider pins or shared modules unless that's the task.
 - **Lock files:** roots commit `.terraform.lock.hcl`. It changes only when provider requirements or versions change, with an expected diff. Reusable modules don't commit one. Never commit a lock file created by a local `init`.
-- **State:** don't change existing backends. New roots copy the repo's existing backend (S3 with encryption and a KMS key). Ask before changing how state is locked (`use_lockfile`, DynamoDB): Terrateam already locks per directory.
+- **State:** don't change existing backends; new roots copy the repo's existing backend.
 
-## 5. Security and tagging
+## Module sources
 
-- Least-privilege IAM: no `*` actions or resources unless the API requires it, and name which (`ecs:RegisterTaskDefinition` has no resource-level permissions). Policies are `aws_iam_policy_document` data sources, never inline JSON.
-- Task-role trust policies carry `aws:SourceArn` and `aws:SourceAccount` conditions.
-- Encryption at rest and in transit by default. Nothing public (buckets, databases, admin ports) unless I ask.
-- Tags come from the root provider's `default_tags`; don't repeat them per resource.
-- Database credentials use the RDS JSON shape (`username`, `password`, `host`, `port`, `dbname`), not connection strings.
+- Callers pin a module by tag (`?ref=<tag>`). Tags can move unless the repo protects them; only a full 40-character commit SHA can't.
+- If the same PR changes the called module, point at the branch or a relative path while in review, then pin a tag before merge.
+- Leave existing calls alone unless asked. Tag bumps are their own small PR with a plan.
 
-## 6. Verification before a task is done
+## Verification before a task is done
 
 1. `fmt` on the directories you changed, then `fmt -check`. Never `fmt -recursive` from a repo root: it reformats unrelated files.
 2. `init -backend=false && validate` in a `/tmp` copy, so no `.terraform/` or lock file lands in the repo. To validate a root against a local module change, point the copied module `source` at the local path.
 3. `tflint`, then `trivy config .` or `checkov -d .`, on the changed directories; fix high and critical findings. If one isn't installed, say it wasn't run; installing needs my OK.
 4. New modules get tests in `tests/*.tftest.hcl` with `mock_provider`, run with `test`.
 5. When inputs or outputs change, update the module's README. Use `terraform-docs` only if the repo already does.
-
-## 7. Terrateam
-
-- I comment every `terrateam plan` and `terrateam apply`. Draft them, with the expected counts (`N to add, N to change, N to destroy`) and what to check in the plan.
-- Change infrastructure only through code and Terrateam. Run read-only AWS commands only; print anything that changes AWS for me. Never open or print secrets, and never decrypt SOPS or other encrypted files.
-- New non-`.tf` inputs a plan reads (templates, scripts, encrypted files) need the directory's `when_modified` patterns in the Terrateam config, or changing them won't trigger a plan.
-- Before editing a file other open PRs may touch: `gh pr list --search <file>`.
-- Every push re-plans: one commit per PR plus one per review round, and don't merge the default branch in repeatedly.
-
-## 8. Module sources
-
-- Callers pin a module by tag (`?ref=<tag>`). Tags can move unless the repo protects them; only a full 40-character commit SHA can't.
-- If the same PR changes the called module, point at the branch or a relative path while in review, then pin a tag before merge.
-- Leave existing calls alone unless asked. Tag bumps are their own small PR with a plan.

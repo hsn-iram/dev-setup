@@ -34,7 +34,7 @@ Pick what to install. Nothing installs unless you name it.
     agents-md       my rules (AGENTS.md) for every agent: ~/.claude/CLAUDE.md, Cursor, Codex...
     claude-plugins  Claude Code only
     claude-rules    Claude Code only: i-have-adhd on for every session
-    repo-rules      rules for one kind of repo (terraform-aws), copied into the repos you list
+    repo-rules      per-domain rules (terraform, aws, terrateam), linked into the repos you list
 
   make tmux node                 install these
   make tmux node dry-run=true    preview, change nothing (or: make dry-run tmux node)

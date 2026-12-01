@@ -1,6 +1,8 @@
 # i-stack
 
-My Mac setup. You pick what to install with `make`; nothing installs unless you name it. It backs up files before replacing them, and `dry-run=true` previews every change.
+Hi 👋! My name is Iram and I've been a software enthusiast for many years. I have the privilege to be able to build and maintain software systems professionally. This repo is my attempt at maintaining the tools and information I use to ship code. 
+
+You pick what to install with `make`; nothing installs unless you name it. It backs up files before replacing them, and `dry-run=true` previews every change.
 
 ## New laptop
 

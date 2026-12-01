@@ -8,6 +8,7 @@ Agent setup. Nothing here installs a program. Pick targets for the agents this l
 | `agents-md` | Every agent | Puts my rules, `agents-md/AGENTS.md`, at each agent's global path (table below) |
 | `claude-plugins` | Claude Code | Installs the plugins in `claude-plugins/plugins.conf`. Empty for now; it's for things that need Claude Code itself, like hooks |
 | `claude-rules` | Claude Code | Turns i-have-adhd on for every session (`ADHD_ALWAYS_ON=0` skips it) |
+| `repo-rules` | Cursor | Copies rules for one kind of repo, like `repo-rules/terraform-aws.mdc`, into the repos you list (below) |
 
 Run `skills` before `claude-rules`; i-have-adhd's always-on rule comes from the downloaded skill. In one command (`make skills claude-rules`), the order is handled for you.
 
@@ -24,6 +25,20 @@ Run `skills` before `claude-rules`; i-have-adhd's always-on rule comes from the 
 | OpenCode | `~/.config/opencode/AGENTS.md` | Link, if installed |
 
 After installing or removing an agent, run `make agents-md` again: it links the new one and removes links it made for agents that are gone. A real file already at one of these paths is moved to `~/.dev-setup-backup/` first; copy your own lines from it into `AGENTS.md`.
+
+## Repo rules
+
+Rules for one kind of repo, not every project: `repo-rules/terraform-aws.mdc` is for Terraform or OpenTofu on AWS with Terrateam. `make repo-rules` copies them into `.cursor/rules/` of the repos listed in `~/.config/dev-setup/repo-rules`, and adds each copy to that repo's `.git/info/exclude`, so it's never committed there.
+
+The list isn't in git, because repo paths can name an employer. One line per repo:
+
+```text
+# <repo path>  <rule> [<rule> ...]
+~/src/infra-modules       terraform-aws.mdc
+~/src/infra-provisioning  terraform-aws.mdc  ~/private/rules/team-terraform.mdc
+```
+
+A rule is a file in `repo-rules/` or the full path to a private `.mdc` you keep outside this repo, for anything company-specific. Re-run after editing a rule; an edited copy in a repo is backed up next to it, then replaced. Remove a repo's copy by hand after taking it off the list.
 
 ## Skills
 

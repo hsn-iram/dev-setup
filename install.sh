@@ -12,7 +12,7 @@ source "$REPO_DIR/lib/common.sh"
 # (claude-plugins needs Claude Code), and skills before claude-rules (it uses
 # the downloaded i-have-adhd skill).
 SOFTWARE=(homebrew uv node tenv claude-code tmux wezterm starship zsh-plugins bat cursor)
-AGENTS=(skills agents-md claude-plugins claude-rules)
+AGENTS=(skills agents-md claude-plugins claude-rules repo-rules)
 CONFIGS=()
 for s in "${SOFTWARE[@]}"; do
   [[ -f "$REPO_DIR/software/$s/config.sh" ]] && CONFIGS+=("$s-config")
@@ -34,6 +34,7 @@ Pick what to install. Nothing installs unless you name it.
     agents-md       my rules (AGENTS.md) for every agent: ~/.claude/CLAUDE.md, Cursor, Codex...
     claude-plugins  Claude Code only
     claude-rules    Claude Code only: i-have-adhd on for every session
+    repo-rules      rules for one kind of repo (terraform-aws), copied into the repos you list
 
   make tmux node                 install these
   make tmux node dry-run=true    preview, change nothing (or: make dry-run tmux node)

@@ -240,6 +240,36 @@ check "named blocks coexist and update in place" \
 check "marketplace pins are full 40-char SHAs" \
   'python3 -c "import json,re,sys; m=json.load(open(\"$REPO/.claude-plugin/marketplace.json\")); sys.exit(not all(re.fullmatch(\"[0-9a-f]{40}\", p[\"source\"].get(\"sha\",\"\")) for p in m[\"plugins\"]))"'
 
+# 12. repo-rules copies listed rules into listed repos and keeps them out of git.
+fresh_home
+out="$(install repo-rules)"
+check "repo-rules without a list says so and creates nothing" \
+  'grep -q "No repo list" <<< "$out" && [[ -z "$(find "$HOME" -mindepth 1 | head -1)" ]]'
+git init -q "$HOME/infra"
+mkdir -p "$HOME/private" "$HOME/.config/dev-setup"
+printf -- '---\nalwaysApply: true\n---\n# private rule\n' > "$HOME/private/team.mdc"
+{
+  echo "# repo  rules"
+  echo "~/infra  terraform-aws.mdc  $HOME/private/team.mdc  # both"
+  echo "$HOME/missing  terraform-aws.mdc"
+  echo "~/infra  no-such-rule.mdc"
+  echo "~/infra"
+} > "$HOME/.config/dev-setup/repo-rules"
+out="$(install repo-rules)"
+rules_dir="$HOME/infra/.cursor/rules"
+check "repo-rules copies a dev-setup rule into the repo" 'cmp -s "$REPO/agents/repo-rules/terraform-aws.mdc" "$rules_dir/terraform-aws.mdc"'
+check "repo-rules copies a private rule given by full path" 'cmp -s "$HOME/private/team.mdc" "$rules_dir/team.mdc"'
+check "copied rules stay out of git status" '[[ -z "$(git -C "$HOME/infra" status --porcelain)" ]]'
+check "a path that isn't a git repo is skipped with a warning" 'grep -q "Skipping $HOME/missing: not a git repo" <<< "$out"'
+check "an unknown rule is skipped with a warning" 'grep -q "Skipping no-such-rule.mdc" <<< "$out"'
+check "a repo with no rules is skipped with a warning" 'grep -q "no rules listed" <<< "$out"'
+out="$(install repo-rules)"
+check "repo-rules re-run changes nothing" '! grep -qE "Installed|Backing up|Excluded" <<< "$out"'
+echo "# my edit" >> "$rules_dir/terraform-aws.mdc"
+install repo-rules >/dev/null
+check "an edited copy is backed up and replaced, and the backup stays out of git" \
+  'cmp -s "$REPO/agents/repo-rules/terraform-aws.mdc" "$rules_dir/terraform-aws.mdc" && ls "$rules_dir" | grep -q "^terraform-aws.mdc.bak." && [[ -z "$(git -C "$HOME/infra" status --porcelain)" ]]'
+
 echo
 if (( fails )); then echo "$fails check(s) failed"; exit 1; fi
 echo "All checks passed"
